@@ -1136,3 +1136,33 @@ roadmap.
   reward, saved parcel/reward continuation, movement interactions, night/rain/
   wind settings, frozen pause time and fitting controls at 390 × 844. No
   screenshots or automated appearance scoring were used.
+
+## 2026-09-25 — Colombo Ride plan and force-based bicycle physics
+
+- Planned [Colombo Ride](COLOMBO_RIDE.md): a bounded set of real Colombo roads,
+  an illustrated look modelled on the observable qualities of the public
+  Paper Route reference, and physically grounded riding. Six work packages
+  (route data, physics, look, road geometry, dressing, delivery integration)
+  each keep a record of approach, mistakes and corrections under
+  [`docs/ride/`](ride/).
+- Replaced the constant-acceleration ride model with a force-based model:
+  rider power, 85 kg combined mass, rolling resistance, air drag, braking
+  bounded by tyre grip, speed-limited steering, lean, surfaces, slopes,
+  kerb roll-over and sliding collisions. See the
+  [physics record](ride/R2_BICYCLE_PHYSICS.md).
+- Review rejected the first implementation. The brief's 180 W cruise figure
+  contradicted its own 18–22 km/h target, and the model hid the mismatch with
+  a speed taper that removed all drive force near 26 km/h. Power levels were
+  corrected (90 W relaxed, 290 W sprint) so drag alone sets top speed.
+- Keyboard braking was binary and always requested the hard limit. Braking now
+  starts near 3 m/s² and builds toward the grip limit over 0.9 s of holding.
+- Constant relaxed power made pull-aways sluggish and pushed the longest
+  delivery to 137.9 s against its 140 s deadline. A rider effort curve now
+  pushes harder when setting off (250 W relaxed, 500 W sprint) and settles
+  to relaxed power at cruising speed without ever reaching zero.
+- Measured on level dry asphalt: cruise 21.1 km/h, sprint 33.6 km/h, relaxed
+  0–15 km/h in 5.0 s, sprint 0–20 km/h in 4.6 s, coasting 14.9 km/h after
+  10 s from 20 km/h, braking 3.2 m/s² rising to 5.8 m/s². Hold Shift to sprint.
+- The input-driven route test completes the three jobs in 32.7, 71.6 and
+  118.8 s (previously 32.2, 67.0 and 112.9 s) with unchanged deadlines.
+  All 138 viewer tests pass. Riding feel awaits human playtesting.

@@ -87,3 +87,6 @@ review. Rejected attempts are preserved in the package record.
 - 25 Sep — Plan, targets and work packages defined. Visual reference
   observations taken from the public Paper Route home page, title screen and
   development archive.
+- 25 Sep — R2 bicycle physics merged after two review rounds; targets met in
+  simulation, handling awaits human playtesting. R1 route candidates and the
+  R3 look are in review.
