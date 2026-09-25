@@ -1185,3 +1185,18 @@ roadmap.
   Mawatha beside Beira Lake and Lotus Tower, T. B. Jayah Mawatha and a small
   block of local streets, with six significant junctions and no trunk roads.
   The lake context, bridge decks and connector remain unsurveyed.
+
+## 2026-09-26 — Opt-in illustrated look
+
+- Added a reusable [illustrated look](ride/R3_ILLUSTRATED_LOOK.md): gradient
+  sky with cumulus clusters, phase lighting, banded shading, depth and normal
+  contours, distance haze with a stylised skyline, and colour grading. Enable
+  it with `?look=illustrated` or the review toggle; Original stays the default.
+- Four review rounds against browser captures corrected grey haze and streaked
+  clouds, dithered shading, shadow striping from sharper shadow maps, an
+  over-darkened grade, and noise-defined clouds that could not form cumulus.
+  Captures from rounds 1 and 4 are kept under `ride/look-review/`.
+- Browser captures at 1440 × 900 hold about 16.5 ms per frame with the full
+  pass stack. All 185 viewer tests and the production build pass.
+- Open: cloud lobe seams and undersides, warmer wall colour, and anti-aliased
+  contours. The look awaits human review.
