@@ -9,6 +9,8 @@ import { addresses, buildingPlacements, cameraPresets, propPlacements, treePlace
 import { dayPhase, distanceForLod, resolveBuildingPlacement, validateEnvironmentManifest, validateLayout, validateSpatialLayout } from "./model.js";
 import { attachWind, updateWind } from "./wind.js";
 import { createStreetMovement, interactStreet, stepStreet, STREET_BOUNDS } from "./street-movement.js";
+import { createIllustratedLook, parseLookOptions } from "../ride/look/index.js";
+import { createFrameAverage } from "../ride/look/options.js";
 import { createTrafficRenderer } from "../game/traffic-renderer.js";
 
 const WEATHER = { Clear: { fog: .0025, wet: 0 }, Rain: { fog: .008, wet: 1 } };
@@ -57,7 +59,11 @@ async function loadPair(loader, asset) {
   return { near: near.scene, distance: distance.scene, sharedTextures };
 }
 
-export async function createEnvironment(host, callbacks = {}) {
+export async function createEnvironment(host, callbacks = {}, options = {}) {
+  const lookOptions = parseLookOptions({ ...callbacks, ...options }, window.location.search);
+  let lookName = lookOptions.look, illustratedLook = null;
+  const frameAverage = createFrameAverage();
+  let frameMilliseconds = 0;
   const layoutErrors = validateLayout();
   if (layoutErrors.length) throw new Error(layoutErrors.join(" · "));
   let disposed = false, frame = 0, last = performance.now(), elapsed = 0, paused = false, lastReport = 0;
@@ -276,22 +282,45 @@ export async function createEnvironment(host, callbacks = {}) {
   function applyPhase() {
     const value = dayPhase(phase); scene.background = new THREE.Color(value.background); scene.fog = new THREE.FogExp2(value.fog, WEATHER[weather].fog); hemi.intensity = value.hemi; sun.intensity = value.sun; renderer.toneMappingExposure = value.exposure;
     civicLights.forEach((light) => { light.intensity = value.lights ? 5.2 : 0; }); rain.visible = weather === "Rain";
+    if (lookName === "illustrated") illustratedLook?.setPhase(phase);
+  }
+  function setLook(value) {
+    lookName = value === "illustrated" ? "illustrated" : "original";
+    if (lookName === "illustrated") {
+      illustratedLook ||= createIllustratedLook({ renderer, scene, camera, options: { ...lookOptions, phase } });
+      illustratedLook.applyToObject(scene); illustratedLook.setEnabled(true); illustratedLook.setPhase(phase);
+    } else {
+      illustratedLook?.setEnabled(false); applyPhase();
+    }
+    frameAverage.reset(); frameMilliseconds = 0;
+    return lookName;
   }
   applyPhase();
+  if (lookName === "illustrated") setLook(lookName);
   function preset(name) { const value = cameraPresets[name] || cameraPresets.Overview; inspection = true; controls.enabled = true; camera.position.set(...value.position); controls.target.set(...value.target); controls.update(); }
-  function resize() { const width = host.clientWidth, height = host.clientHeight; if (!width || !height) return; camera.aspect = width / height; camera.updateProjectionMatrix(); renderer.setSize(width, height); }
+  function resize() { const width = host.clientWidth, height = host.clientHeight; if (!width || !height) return; camera.aspect = width / height; camera.updateProjectionMatrix(); renderer.setSize(width, height); illustratedLook?.resize(width, height); }
   const observer = new ResizeObserver(resize); observer.observe(host); resize();
   function render(now) {
-    frame = 0; if (disposed) return; const dt = Math.min(.05, Math.max(0, (now - last) / 1000)); last = now;
+    frame = 0; if (disposed) return;
+    if (lastReport && !document.hidden) frameMilliseconds = frameAverage.add(Math.max(0, now - last));
+    const dt = Math.min(.05, Math.max(0, (now - last) / 1000)); last = now;
     if (!paused) elapsed += dt;
     moveActor(dt);
     for (const levels of lodInstances) { const selected = distanceForLod(camera.position, levels[0].placement); levels.forEach((entry) => { entry.root.visible = entry.level === selected; }); }
     for (const state of winds) updateWind(state, elapsed, WIND[windPreset], windRadians);
     if (rain.visible && !paused) { rain.position.y = -((elapsed * 8) % 10); if (rain.position.y < -8) rain.position.y = 10; }
-    controls.update(); renderer.render(scene, camera);
+    controls.update();
+    if (lookName === "illustrated") {
+      illustratedLook.applyToObject(scene);
+      illustratedLook.update(paused ? 0 : dt, { weather, shadowCenter: controls.target }); illustratedLook.render();
+    } else {
+      const autoReset = renderer.info.autoReset;
+      renderer.info.autoReset = false; renderer.info.reset();
+      try { renderer.render(scene, camera); } finally { renderer.info.autoReset = autoReset; }
+    }
     if (now - lastReport > 180) {
       lastReport = now;
-      callbacks.onState?.({ ready: actorReady, paused, inspection, ...movementStatus(actor), speed: Math.abs(actor.mode === "ride" ? actor.speed : actor.walkSpeed) * 3.6, drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles });
+      callbacks.onState?.({ ready: actorReady, paused, inspection, ...movementStatus(actor), speed: Math.abs(actor.mode === "ride" ? actor.speed : actor.walkSpeed) * 3.6, look: lookName, frameMilliseconds, renderPasses: lookName === "illustrated" ? illustratedLook.stats().renderPasses : 1, drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles });
     }
     frame = requestAnimationFrame(render);
   }
@@ -299,6 +328,7 @@ export async function createEnvironment(host, callbacks = {}) {
   callbacks.onReady?.({ buildings: buildingPlacements.length, trees: treePlacements.length, understory: understoryPlacements.length, addresses: addresses.length });
   return {
     preset,
+    setLook,
     focusStop(id) { const address = addresses.find((item) => item.id === id); if (!address) return; inspection = true; controls.enabled = true; controls.target.set(address.approach[0], 1, address.approach[2]); camera.position.set(address.approach[0] - 7, 4.2, address.approach[2] + (address.approach[2] > 0 ? -6 : 6)); controls.update(); },
     follow() { inspection = false; controls.enabled = false; },
     inspect() { inspection = true; controls.enabled = true; },
@@ -313,11 +343,11 @@ export async function createEnvironment(host, callbacks = {}) {
     setDirection(degrees) { windRadians = THREE.MathUtils.degToRad(degrees); },
     resize,
     pause(value) { paused = Boolean(value); actor.paused = paused; keyboard.clear(); },
-    stats() { return { actor: { ...actor, transition: actor.transition ? { ...actor.transition } : null }, phase, weather, wind: windPreset, elapsed, paused, inspection, lights: civicLights.filter((light) => light.intensity > 0).length, loaded: { buildings: buildingPlacements.length, trees: treePlacements.length, understory: understoryPlacements.length, addresses: addresses.length, traffic: trafficRenderer?.count() || 0, assetFamilies: sources.size, sharedLodTextures: [...sources.values()].reduce((sum, source) => sum + source.roots.sharedTextures, 0) }, bounds: { ...STREET_BOUNDS }, drawCalls: renderer.info.render.calls, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures }; },
-    dispose() { disposed = true; cancelAnimationFrame(frame); observer.disconnect(); window.removeEventListener("keydown", keydown); window.removeEventListener("keyup", keyup); window.removeEventListener("blur", blur); document.removeEventListener("visibilitychange", visibility); controls.dispose(); mixer?.stopAllAction(); trafficRenderer?.dispose(); release(scene, resources); resources.forEach((resource) => resource.dispose?.()); renderer.dispose(); renderer.domElement.remove(); }
+    stats() { return { actor: { ...actor, transition: actor.transition ? { ...actor.transition } : null }, phase, weather, look: lookName, quality: lookOptions.quality, frameMilliseconds, renderPasses: lookName === "illustrated" ? illustratedLook.stats().renderPasses : 1, outlineResolution: lookName === "illustrated" ? illustratedLook.stats().outlineResolution : null, shadowMapSize: lookName === "illustrated" ? illustratedLook.stats().shadowMapSize : 2048, wind: windPreset, elapsed, paused, inspection, lights: civicLights.filter((light) => light.intensity > 0).length, loaded: { buildings: buildingPlacements.length, trees: treePlacements.length, understory: understoryPlacements.length, addresses: addresses.length, traffic: trafficRenderer?.count() || 0, assetFamilies: sources.size, sharedLodTextures: [...sources.values()].reduce((sum, source) => sum + source.roots.sharedTextures, 0) }, bounds: { ...STREET_BOUNDS }, drawCalls: renderer.info.render.calls, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures }; },
+    dispose() { disposed = true; cancelAnimationFrame(frame); observer.disconnect(); window.removeEventListener("keydown", keydown); window.removeEventListener("keyup", keyup); window.removeEventListener("blur", blur); document.removeEventListener("visibilitychange", visibility); controls.dispose(); mixer?.stopAllAction(); illustratedLook?.dispose(); trafficRenderer?.dispose(); release(scene, resources); resources.forEach((resource) => resource.dispose?.()); renderer.dispose(); renderer.domElement.remove(); }
   };
   } catch (error) {
-    trafficRenderer?.dispose(); release(scene, resources); resources.forEach((resource) => resource.dispose?.()); controls.dispose(); renderer.dispose(); renderer.domElement.remove();
+    illustratedLook?.dispose(); trafficRenderer?.dispose(); release(scene, resources); resources.forEach((resource) => resource.dispose?.()); controls.dispose(); renderer.dispose(); renderer.domElement.remove();
     throw error;
   }
 }
