@@ -218,15 +218,16 @@ export async function createEnvironment(host, callbacks = {}) {
     if (!actorReady || (!controlled && (paused || inspection))) return;
     const forward = inputEnabled ? THREE.MathUtils.clamp((keyboard.has("KeyW") || keyboard.has("ArrowUp") ? 1 : 0) - (keyboard.has("KeyS") || keyboard.has("ArrowDown") ? 1 : 0) + manualInput.forward, -1, 1) : 0;
     const turn = inputEnabled ? THREE.MathUtils.clamp((keyboard.has("KeyA") || keyboard.has("ArrowLeft") ? 1 : 0) - (keyboard.has("KeyD") || keyboard.has("ArrowRight") ? 1 : 0) + manualInput.turn, -1, 1) : 0;
+    const sprint = inputEnabled && (keyboard.has("ShiftLeft") || keyboard.has("ShiftRight"));
     for (const action of Object.values(actions)) action.setEffectiveWeight(0);
     if (controlled) {
-      externalView = callbacks.onFrame?.(dt, { forward, turn }) || externalView;
+      externalView = callbacks.onFrame?.(dt, { forward, turn, sprint }) || externalView;
       const movement = externalView?.movement || externalView?.actor;
       syncActor(movement);
       trafficRenderer?.apply(externalView?.traffic);
       paused = Boolean(externalView?.paused);
       updateObjective(externalView);
-    } else stepStreet(actor, { forward, turn }, dt);
+    } else stepStreet(actor, { forward, turn, sprint }, dt);
     const onFoot = actor.mode === "foot" || actor.mode === "approach";
     if (onFoot) {
       walkWeight += (Math.min(1, Math.abs(actor.walkSpeed) / .8) - walkWeight) * Math.min(1, dt * 12);

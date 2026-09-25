@@ -150,7 +150,7 @@ function fixedStep(session, input) {
   session.elapsed += FIXED_STEP;
   stepTraffic(session.traffic, FIXED_STEP, { movement: session.movement });
   if (session.phase === "pickup" || session.phase === "delivery") {
-    stepStreet(session.movement, { forward: input?.forward || 0, turn: input?.turn || 0 }, FIXED_STEP);
+    stepStreet(session.movement, { forward: input?.forward || 0, turn: input?.turn || 0, sprint: !!input?.sprint }, FIXED_STEP);
     session.deadlineRemaining = Math.max(0, session.deadlineRemaining - FIXED_STEP);
     if (session.deadlineRemaining === 0) { session.phase = "job_failed"; session.packageHeld = false; session.failedAttempts++; session.message = "Delivery missed. Retry the job."; }
   }

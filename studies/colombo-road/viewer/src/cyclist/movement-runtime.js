@@ -90,7 +90,7 @@ export function createMovementYard(host,onReady,onState,onError){
     contacts=createRiderContacts(rider,bike);
     ready=true;onReady();emit();
   }).catch(e=>{if(!disposed)onError(e);});
-  const axis=()=>({forward:touch.forward+(keyboard.has('KeyW')||keyboard.has('ArrowUp')?1:0)-(keyboard.has('KeyS')||keyboard.has('ArrowDown')?1:0),turn:touch.turn+(keyboard.has('KeyA')||keyboard.has('ArrowLeft')?1:0)-(keyboard.has('KeyD')||keyboard.has('ArrowRight')?1:0)});
+  const axis=()=>({sprint:keyboard.has('ShiftLeft')||keyboard.has('ShiftRight'),forward:touch.forward+(keyboard.has('KeyW')||keyboard.has('ArrowUp')?1:0)-(keyboard.has('KeyS')||keyboard.has('ArrowDown')?1:0),turn:touch.turn+(keyboard.has('KeyA')||keyboard.has('ArrowLeft')?1:0)-(keyboard.has('KeyD')||keyboard.has('ArrowRight')?1:0)});
   function clearInput(){keyboard.clear();touch.forward=touch.turn=0;}
   function pause(value){state.paused=value;clearInput();last=0;emit();}
   function reset(){state=createMovement();walkWeight=0;clearInput();emit();}

@@ -1,3 +1,4 @@
+import {createRideState,stepBicycle} from '../ride/physics/bicycle.js';
 export const LIMITS={x:13,z:20};
 export const OBSTACLES=[{x:-8,z:-12,r:1.6},{x:8,z:-12,r:1.6},{x:-8,z:12,r:1.6},{x:8,z:12,r:1.6}];
 export const MOUNT_SECONDS=3.5;
@@ -11,7 +12,7 @@ export function canMount(s){
   const p=mountSpot(s),dx=s.player.x-s.bike.x,dz=s.player.z-s.bike.z;
   return s.mode==='foot'&&Math.hypot(s.player.x-p.x,s.player.z-p.z)<1.15&&dx*Math.cos(s.bike.yaw)-dz*Math.sin(s.bike.yaw)<-.25&&clearAt(p,.4,s.context);
 }
-export function createMovement(context){const state={mode:'foot',player:{x:-1.5,z:.75,yaw:-1.05},bike:{x:0,z:0,yaw:0},speed:0,walkSpeed:0,walkDistance:0,phase:0,wheelAngle:0,steer:0,lean:0,clock:0,elapsed:0,paused:false,target:null,blocked:false,transition:null};if(context)state.context=context;return state;}
+export function createMovement(context){const state={mode:'foot',player:{x:-1.5,z:.75,yaw:-1.05},bike:{x:0,z:0,yaw:0},speed:0,walkSpeed:0,walkDistance:0,phase:0,wheelAngle:0,steer:0,lean:0,clock:0,elapsed:0,paused:false,target:null,blocked:false,transition:null,ride:createRideState()};if(context)state.context=context;return state;}
 export function interact(s){
   if(s.paused)return false;
   if(canMount(s)){
@@ -54,24 +55,9 @@ export function stepMovement(s,input,seconds){
     const distance=Math.hypot(s.player.x-before.x,s.player.z-before.z);s.walkDistance+=distance;s.walkSpeed=distance/dt;
     if(s.elapsed>t.duration+.25){s.mode='mount';s.elapsed=0;s.walkSpeed=0;s.phase=0;}
   }else if(s.mode==='mount'){
-    if(s.elapsed>=MOUNT_SECONDS){s.mode='ride';s.elapsed=0;s.phase=0;}
+    if(s.elapsed>=MOUNT_SECONDS){s.mode='ride';s.elapsed=0;s.phase=0;s.ride=createRideState(s.ride?.mass);}
   }else if(s.mode==='ride'){
-    if(forward<0&&!s.brakeHeld)s.brakeOnly=s.speed>0;
-    s.brakeHeld=forward<0;
-    if(forward>0)s.speed+=forward*1.65*dt;
-    else if(forward<0)s.speed=s.brakeOnly?Math.max(0,s.speed-4.2*dt):s.speed-4.2*dt;
-    else s.speed*=Math.exp(-.30*dt);
-    s.speed=clamp(s.speed,-.65,6);
-    const steeringLimit=.52-.025*Math.abs(s.speed);
-    s.steer+=(turn*steeringLimit-s.steer)*Math.min(1,dt*6);
-    const yaw=s.bike.yaw+s.speed/1.093*Math.tan(s.steer)*dt;
-    const p={x:s.bike.x-Math.sin(yaw)*s.speed*dt,z:s.bike.z-Math.cos(yaw)*s.speed*dt};
-    if(clearAt(p,1.05,s.context)){
-      Object.assign(s.bike,p,{yaw});s.wheelAngle-=s.speed*dt/.349;
-      if(forward>0&&s.speed>0)s.phase+=s.speed*dt/(.349*2.8);
-    }else{s.speed=0;s.blocked=true;}
-    const bank=clamp(Math.atan(s.speed*s.speed*Math.tan(s.steer)/(1.093*9.81)),-.20,.20);
-    s.lean+=(bank-s.lean)*Math.min(1,dt*5);
+    stepBicycle(s,{forward,turn,sprint:!!input.sprint},dt,s.context?.clearAt||s.context?.collide?s.context:{...s.context,clearAt:(p,r)=>clearAt(p,r)});
   }else if(s.mode==='settle'){
     const t=smooth(s.elapsed/.45);s.phase=s.transition.phase+(s.transition.target-s.transition.phase)*t;s.lean*=Math.exp(-dt*15);s.steer*=Math.exp(-dt*15);
     if(t===1){s.phase=0;s.steer=0;s.lean=0;s.mode='dismount';s.elapsed=0;}
