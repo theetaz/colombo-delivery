@@ -1283,3 +1283,29 @@ All 114 viewer tests, the production build and both asset validators pass.
 Browser checks cover movement, a completed delivery, reward persistence,
 pause/settings and narrow-screen controls. Appearance and handling remain
 with the user for human playtesting; no automated visual scoring was used.
+
+## 2026-09-25 — Colombo Ride plan and force-based bicycle physics
+
+Status: simulation verified; human handling review pending.
+
+The [Colombo Ride plan](COLOMBO_RIDE.md) moves the game from the authored
+190 m street toward a bounded set of real Colombo roads with an illustrated
+look and physically grounded riding. It defines six packages and records the
+visual qualities taken from the public Paper Route reference; no Paper Route
+assets or code are used.
+
+The first delivered package replaces the constant-acceleration bicycle with a
+[force-based model](ride/R2_BICYCLE_PHYSICS.md): rider effort, drag, rolling
+resistance, grip-bounded braking, speed-limited steering and lean, surfaces,
+slopes, kerbs and sliding collisions. Approved walking, pedalling and mount
+animation contracts are unchanged. Review rejected two earlier versions: one
+hid an inconsistent power target behind a speed taper, and one made every
+keyboard brake press a hard stop and every pull-away sluggish. The record
+preserves both corrections.
+
+Delivered in commits `34ea404` (physics) and `f40b78a` (records). Measured on
+level dry asphalt: 21.1 km/h cruise, 33.6 km/h sprint, relaxed 0–15 km/h in
+5.0 s, sprint 0–20 km/h in 4.6 s, braking 3.2 m/s² rising to 5.8 m/s². All
+138 viewer tests pass; the input-driven delivery route completes in 32.7, 71.6
+and 118.8 s with unchanged deadlines. Riding feel has not yet been reviewed by
+a person.

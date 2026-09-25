@@ -8,7 +8,15 @@ standalone first-district study.
 
 Repository: [theetaz/colombo-delivery](https://github.com/theetaz/colombo-delivery)
 
-## Current checkpoint — 15 September 2026
+## Current checkpoint — 25 September 2026
+
+Work has begun on [Colombo Ride](docs/COLOMBO_RIDE.md): a bounded set of real
+Colombo roads with an illustrated look and physically grounded riding. The
+playable game now uses a [force-based bicycle model](docs/ride/R2_BICYCLE_PHYSICS.md)
+(cruise about 21 km/h, Shift to sprint about 34 km/h, braking that builds with
+hold time). Route selection and the illustrated look are in review.
+
+### Previous checkpoint — 15 September 2026
 
 The original app has a controllable bicycle, three generated practice jobs,
 locally saved earnings, a north-up practice minimap, and a warm illustrated
@@ -102,6 +110,8 @@ are later milestones. This game checkpoint is ready for human playtesting.
 | 15 Sep | [Generated vegetation review](studies/colombo-road/vegetation/README.md) | Three Tripo tree candidates and two grass candidates, editable Blender sources, two LODs per asset, wind masks and a separate weather review. Positive human feedback approved reuse in the street environment. |
 | 15 Sep | [Essential assets and assembled street](docs/FIRST_STREET_ENVIRONMENT.md) | Five necessary source models prepared in Blender and combined with existing assets in an explorable 190 m street. Positive human feedback approved the environment and requested the single-player game. |
 | 15 Sep | [Single-player delivery shift](docs/SINGLEPLAYER_GAME.md) | Three timed jobs, local progress, left-hand ambient traffic and a focused game interface reuse the approved environment and animations. Multiplayer boundaries are documented; human gameplay feedback is the next review. |
+| 25 Sep | [Colombo Ride plan](docs/COLOMBO_RIDE.md) | Real-road bicycle world planned in six packages: route data, physics, illustrated look, road geometry, dressing and delivery integration. Each package keeps a record of approach, mistakes and corrections. |
+| 25 Sep | [Force-based bicycle physics](docs/ride/R2_BICYCLE_PHYSICS.md) | Rider power, drag, rolling resistance, grip-bounded braking, speed-limited steering, surfaces, slopes, kerbs and sliding collisions replace constant acceleration. Targets met in simulation after two review corrections; handling awaits human playtesting. |
 
 The [build timeline](docs/BUILD_TIMELINE.md) provides the full chronological
 record and commit-pinned artifacts. The [development log](docs/DEVELOPMENT_LOG.md)
