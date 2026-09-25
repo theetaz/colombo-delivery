@@ -1166,3 +1166,22 @@ roadmap.
 - The input-driven route test completes the three jobs in 32.7, 71.6 and
   118.8 s (previously 32.2, 67.0 and 112.9 s) with unchanged deadlines.
   All 138 viewer tests pass. Riding feel awaits human playtesting.
+
+## 2026-09-26 — Colombo Ride route selected
+
+- Ranked six candidate riding circuits from the 14 September 2026
+  OpenStreetMap snapshot and generated deterministic corridor data, plan maps
+  and spatial queries (about 1 µs per query). See the
+  [route record](ride/R1_ROUTE_DATA.md).
+- The first three candidates all fell in dense Pettah streets. Review traced
+  this to two over-strict brief rules (no bridges, strict single directed
+  cycle) and an ambiguous junction measure that counted every side-street
+  node. With short flat-deck bridges, flagged trunk roads, short branches and
+  a "significant junction" measure, three Beira Lake candidates emerged.
+- One 9.7 m mapped service segment completes the lake circuits. It is an
+  explicit single-edge exception flagged for cycling review; tests reject any
+  other service edge.
+- The project owner selected candidate F: 3.94 km along D. R. Wijewardene
+  Mawatha beside Beira Lake and Lotus Tower, T. B. Jayah Mawatha and a small
+  block of local streets, with six significant junctions and no trunk roads.
+  The lake context, bridge decks and connector remain unsurveyed.

@@ -90,3 +90,6 @@ review. Rejected attempts are preserved in the package record.
 - 25 Sep — R2 bicycle physics merged after two review rounds; targets met in
   simulation, handling awaits human playtesting. R1 route candidates and the
   R3 look are in review.
+- 26 Sep — Route F selected by the project owner: the D. R. Wijewardene
+  Mawatha lakeside boulevard past Lotus Tower, T. B. Jayah Mawatha and a small
+  block of local streets (3.94 km). R4 world geometry starts from it.
