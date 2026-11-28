@@ -4,6 +4,7 @@ import {createReadStream} from 'node:fs';
 import {stat, mkdir, copyFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
+import {tmpdir} from 'node:os';
 import {assetFiles} from './asset-files.js';
 
 const root = fileURLToPath(new URL('../',import.meta.url));
@@ -13,6 +14,7 @@ const mime = {'.json':'application/json','.geojson':'application/geo+json','.glb
 let output,building=false;
 
 export default defineConfig({
+  cacheDir:path.join(tmpdir(),'colombo-ride-world-geometry-vite'),
   plugins:[react(),{
     name:'local-colombo-assets',
     configResolved(config){output=path.resolve(config.root,config.build.outDir);building=config.command==='build';},
@@ -45,5 +47,5 @@ export default defineConfig({
       }
     }
   }],
-  build:{chunkSizeWarningLimit:1000,rollupOptions:{input:{transitions:fileURLToPath(new URL('./transitions.html',import.meta.url)),main:fileURLToPath(new URL('./index.html',import.meta.url)),play:fileURLToPath(new URL('./play.html',import.meta.url)),streetComposition:fileURLToPath(new URL('./street-composition.html',import.meta.url)),environment:fileURLToPath(new URL('./environment.html',import.meta.url)),vegetationReview:fileURLToPath(new URL('./vegetation-review.html',import.meta.url)),cyclist:fileURLToPath(new URL('./cyclist.html',import.meta.url)),walking:fileURLToPath(new URL('./walking.html',import.meta.url)),movement:fileURLToPath(new URL('./movement.html',import.meta.url))}}}
+  build:{chunkSizeWarningLimit:1000,rollupOptions:{input:{ride:fileURLToPath(new URL('./ride.html',import.meta.url)),transitions:fileURLToPath(new URL('./transitions.html',import.meta.url)),main:fileURLToPath(new URL('./index.html',import.meta.url)),play:fileURLToPath(new URL('./play.html',import.meta.url)),streetComposition:fileURLToPath(new URL('./street-composition.html',import.meta.url)),environment:fileURLToPath(new URL('./environment.html',import.meta.url)),vegetationReview:fileURLToPath(new URL('./vegetation-review.html',import.meta.url)),cyclist:fileURLToPath(new URL('./cyclist.html',import.meta.url)),walking:fileURLToPath(new URL('./walking.html',import.meta.url)),movement:fileURLToPath(new URL('./movement.html',import.meta.url))}}}
 });
