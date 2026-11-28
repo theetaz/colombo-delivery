@@ -1,0 +1,44 @@
+{
+  "asset": "teen_courier_modular_base_review.glb",
+  "source": "art/characters/teen-courier/teen_courier_cleanup.blend",
+  "status": "visual-parity-split",
+  "contract": {
+    "units": "meters",
+    "upAxis": "+Y",
+    "forwardAxis": "-Z",
+    "heightMeters": 1.62
+  },
+  "parts": {
+    "body": {
+      "node": "Original_Body",
+      "triangles": 3022
+    },
+    "face": {
+      "node": "Original_Face",
+      "triangles": 4722
+    },
+    "hair": {
+      "node": "Original_Hair",
+      "triangles": 6397
+    },
+    "top": {
+      "node": "Original_Top",
+      "triangles": 1074
+    },
+    "bottom": {
+      "node": "Original_Bottom",
+      "triangles": 692
+    },
+    "shoes": {
+      "node": "Original_Shoes",
+      "triangles": 1774
+    }
+  },
+  "totalTriangles": 17681,
+  "preview": "teen_courier_modular_base_comparison.png",
+  "notes": [
+    "Every source polygon appears exactly once; geometry coordinates, UV loops, normals, and authored PBR materials are preserved.",
+    "Hair uses a spatial brow-plane guard so dark eyes and eyebrows remain in Original_Face.",
+    "This checkpoint proves reassembly only; swap variants are not yet included."
+  ]
+}
