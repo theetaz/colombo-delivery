@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as THREE from "three";
-import { BUILDING_LIGHT_TINTS, convertMaterial, createIllustratedToon, diffuseBand } from "./toon.js";
+import { isWallTintCandidate, wallTintMask, BUILDING_LIGHT_TINTS, convertMaterial, createIllustratedToon, diffuseBand } from "./toon.js";
 
 test("diffuse response has two flat regions joined by a narrow smooth edge", () => {
   assert.equal(diffuseBand(0), .6);
@@ -57,7 +57,7 @@ test("conversion chains the existing shader hook and program key", () => {
   assert.match(shader.fragmentShader, /source\.color \* BRDF_Lambert\( material\.diffuseContribution \) \* band \* smoothstep\( 0\.0, 0\.035, facing \)/);
   assert.ok(shader.fragmentShader.indexOf("void illustratedDirect") < shader.fragmentShader.indexOf("void main"));
   assert.ok(shader.fragmentShader.indexOf("#define RE_Direct illustratedDirect") < shader.fragmentShader.indexOf("#include <lights_fragment_begin>"));
-  assert.match(converted.customProgramCacheKey(), /^existing-key:illustrated-bands-5:vegetation$/);
+  assert.match(converted.customProgramCacheKey(), /^existing-key:illustrated-bands-6:0\.0000:vegetation$/);
   assert.equal(base.customProgramCacheKey(), "existing-key");
   converted.dispose(); base.dispose();
 });
@@ -200,4 +200,35 @@ test("building tint variants follow placement metadata and preserve shared groun
   look.dispose();
   assert.equal(wall.material, base); assert.equal(pavement.material, base);
   wall.geometry.dispose(); pavement.geometry.dispose(); base.dispose();
+});
+
+
+test("wall tint excludes named non-wall materials and non-building objects", () => {
+  const base = new THREE.MeshStandardMaterial();
+  base.name = "plaster_wall";
+  assert.equal(isWallTintCandidate(base, "building"), true);
+  assert.equal(isWallTintCandidate(base, "surface"), false);
+  for (const name of ["wall_roof", "window", "wood_wall", "wall_plant", "door", "unknown"]) {
+    base.name = name; assert.equal(isWallTintCandidate(base, "building"), false);
+  }
+  base.name = "tripo_material_9146007d-b6ab-4872-8b7e-055ca6a4e6fa";
+  assert.equal(isWallTintCandidate(base, "building"), true);
+  const shader = { vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader };
+  const warm = convertMaterial(base, { surface: "building", wallTintStrength: .6 });
+  warm.onBeforeCompile(shader, null);
+  assert.match(shader.fragmentShader, /wallMask \* 0.6000/);
+  const disabled = convertMaterial(base, { surface: "building", wallTintStrength: 0 });
+  const off = { vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader };
+  disabled.onBeforeCompile(off, null); assert.doesNotMatch(off.fragmentShader, /wallCream/);
+  assert.notEqual(warm.customProgramCacheKey(), disabled.customProgramCacheKey());
+  warm.dispose(); disabled.dispose(); base.dispose();
+});
+
+test("atlas wall mask protects dark wood, coloured roofs, foliage, glass and horizontal surfaces", () => {
+  assert.equal(wallTintMask([.45, .43, .41], 0), 1);
+  for (const rgb of [[.03, .02, .01], [.35, .08, .03], [.04, .3, .07]]) assert.equal(wallTintMask(rgb, 0), 0);
+  assert.equal(wallTintMask([.45, .45, .45], 1), 0);
+  assert.equal(wallTintMask([.45, .45, .45], .5), 0);
+  assert.equal(wallTintMask([.45, .45, .45], 0, .2), 0);
+  assert.equal(wallTintMask([.45, .45, .45], 0, 1, .7), 0);
 });

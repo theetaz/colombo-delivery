@@ -64,6 +64,10 @@ test("haze binds the real render-target contour texture instead of cloning it", 
   const renderer = rendererStub();
   haze.render(renderer, {}, { texture, depthTexture: depth });
   assert.equal(haze.uniforms.tDepth.value, depth);
+  assert.deepEqual(haze.uniforms.contourStep.value.toArray(), [1 / 1440, 1 / 900]);
+  outline.setSize(800, 600);
+  haze.render(renderer, {}, { texture, depthTexture: depth });
+  assert.deepEqual(haze.uniforms.contourStep.value.toArray(), [1 / 800, 1 / 600]);
   outline.dispose(); haze.dispose(); depth.dispose(); texture.dispose();
 });
 

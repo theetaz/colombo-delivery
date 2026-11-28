@@ -126,6 +126,9 @@ export function createIllustratedAtmosphere({ scene, options = {} }) {
   };
 }
 
+// Five-tap unit-mass filter softens mask coverage without filtering scene textures.
+export const CONTOUR_FILTER = [[0, 0, .6], [-1, 0, .1], [1, 0, .1], [0, -1, .1], [0, 1, .1]];
+
 export function createAtmospherePass({ camera, contourTexture }) {
   const pass = new ShaderPass({
     name: "IllustratedHazeAndInk",
@@ -133,12 +136,14 @@ export function createAtmospherePass({ camera, contourTexture }) {
       tDiffuse: { value: null }, tDepth: { value: null }, tContours: { value: null },
       projectionInverse: { value: new THREE.Matrix4() }, cameraWorld: { value: new THREE.Matrix4() },
       horizon: { value: new THREE.Color() }, density: { value: .0015 }, heightFalloff: { value: .018 },
+      contourStep: { value: new THREE.Vector2(1, 1) },
       ink: { value: new THREE.Color(0x49382f) },
     },
     vertexShader: screenVertex,
     fragmentShader: `uniform sampler2D tDiffuse, tDepth, tContours;
 uniform mat4 projectionInverse, cameraWorld;
 uniform vec3 horizon, ink;
+uniform vec2 contourStep;
 uniform float density, heightFalloff;
 varying vec2 vUv;
 void main() {
@@ -153,7 +158,7 @@ void main() {
   float heightDensity = .35 + .65 * exp(-averageHeight * heightFalloff);
   float haze = 1.0 - exp(-max(0.0, distanceToCamera - 350.0) * density * heightDensity);
   haze *= 1.0 - step(.999999, depth);
-  vec2 contours = texture2D(tContours, vUv).rg;
+  vec2 contours = ${CONTOUR_FILTER.map(([x, y, weight]) => `texture2D(tContours, vUv + contourStep * vec2(${x.toFixed(1)}, ${y.toFixed(1)})).rg * ${weight.toFixed(1)}`).join("\n    + ")};
   vec3 colour = mix(source.rgb, min(source.rgb, ink), contours.r * .82 + contours.g * .12);
   gl_FragColor = vec4(mix(colour, horizon, clamp(haze, 0.0, .96)), source.a);
 }`,
@@ -162,6 +167,8 @@ void main() {
   const draw = pass.render.bind(pass);
   pass.render = (renderer, writeBuffer, readBuffer, ...args) => {
     pass.uniforms.tDepth.value = readBuffer.depthTexture;
+    pass.uniforms.contourStep.value.set(1 / (contourTexture.image?.width || readBuffer.width),
+      1 / (contourTexture.image?.height || readBuffer.height));
     pass.uniforms.projectionInverse.value.copy(camera.projectionMatrixInverse);
     pass.uniforms.cameraWorld.value.copy(camera.matrixWorld);
     draw(renderer, writeBuffer, readBuffer, ...args);

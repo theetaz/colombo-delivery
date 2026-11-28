@@ -2,6 +2,7 @@ export function parseLookOptions(options = {}, search = "") {
   const query = new URLSearchParams(search);
   const look = query.get("look"), quality = query.get("quality");
   return {
+    wallTintStrength: Number.isFinite(options.wallTintStrength) ? Math.max(0, Math.min(1, options.wallTintStrength)) : .6,
     look: ["illustrated", "original"].includes(look) ? look : options.look === "illustrated" ? "illustrated" : "original",
     quality: ["high", "balanced"].includes(quality) ? quality : options.quality === "high" ? "high" : "balanced",
   };

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as THREE from "three";
-import { advanceCloudYaw, CLOUD_DRIFT_RADIANS_PER_SECOND, createCloudLayout, createIllustratedSky } from "./sky.js";
+import { advanceCloudYaw, CLOUD_DRIFT_RADIANS_PER_SECOND, createCloudLayout, createIllustratedSky, sampleCloudNormal } from "./sky.js";
 
 function insideCloud(cluster, x, y) {
   const nearest = Math.min(...cluster.lobes.map((lobe) =>
@@ -29,19 +29,46 @@ test("cloud groups are deterministic, separated and keep their elevation bands",
       const length = Math.hypot(...direction);
       const elevation = Math.asin(direction[1] / length) * 180 / Math.PI;
       assert.ok(1 / length > cluster.boundCos, "cloud edge must stay inside its directional cull");
-      if (cluster.band === "lower") assert.ok(elevation >= 4 && elevation <= 22);
+      if (cluster.band === "lower") assert.ok(elevation >= 4 && elevation <= 18);
       else assert.ok(elevation > 28 && elevation < 52);
     }
     const floor = cluster.elevation + Math.atan(cluster.baseY) * 180 / Math.PI;
     const ceiling = cluster.elevation + Math.atan(Math.max(...cluster.lobes.map((lobe) => lobe.y + lobe.ry))) * 180 / Math.PI;
-    if (cluster.band === "lower") { assert.ok(floor >= 4 && ceiling <= 22, `${floor}..${ceiling}`); }
+    if (cluster.band === "lower") { assert.ok(floor >= 4 && ceiling <= 18, `${floor}..${ceiling}`); }
     else { assert.ok(floor > 28 && ceiling < 52, `${floor}..${ceiling}`); }
+    const radii = cluster.lobes.slice(1).map((lobe) => lobe.rx);
+    assert.ok(Math.max(...radii) / Math.min(...radii) > 1.4, "large and small billows must coexist");
   }
   const lower = layout.filter((cluster) => cluster.band === "lower");
   for (let index = 0; index < lower.length; index++) {
     const next = lower[(index + 1) % lower.length];
     assert.ok((next.azimuth - lower[index].azimuth + 360) % 360 >= 58);
   }
+});
+
+test("cloud normals change continuously across lobe ownership boundaries", () => {
+  const cluster = createCloudLayout()[0];
+  const nearest = (x, y) => cluster.lobes.reduce((best, lobe, index) => {
+    const distance = (Math.hypot((x - lobe.x) / lobe.rx, (y - lobe.y) / lobe.ry) - 1) * Math.min(lobe.rx, lobe.ry);
+    return distance < best.distance ? { index, distance } : best;
+  }, { index: -1, distance: Infinity }).index;
+  let crossings = 0;
+  for (let row = 0; row < 5; row++) {
+    const y = cluster.baseY + cluster.height * (.25 + row * .17);
+    const width = Math.max(...cluster.lobes.map((lobe) => Math.abs(lobe.x) + lobe.rx));
+    let previous = nearest(-width, y);
+    for (let step = 1; step <= 1000; step++) {
+      const x = -width + 2 * width * step / 1000, owner = nearest(x, y);
+      if (owner !== previous && insideCloud(cluster, x, y)) {
+        const left = sampleCloudNormal(cluster, x - width * .0001, y);
+        const right = sampleCloudNormal(cluster, x + width * .0001, y);
+        assert.ok(Math.hypot(...left.map((value, index) => value - right[index])) < .02);
+        crossings++;
+      }
+      previous = owner;
+    }
+  }
+  assert.ok(crossings >= 5, `only ${crossings} overlap crossings tested`);
 });
 
 test("seeded cloud unions stay connected and contain no empty holes", () => {

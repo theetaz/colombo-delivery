@@ -14,7 +14,7 @@ import { parseLookOptions } from "./options.js";
 export { parseLookOptions } from "./options.js";
 
 export function createIllustratedLook({ renderer, scene, camera, options = {} }) {
-  const { quality } = parseLookOptions(options);
+  const { quality, wallTintStrength } = parseLookOptions(options);
   const size = renderer.getSize(new THREE.Vector2());
   const original = {
     background: scene.background, fog: scene.fog, exposure: renderer.toneMappingExposure,
@@ -25,7 +25,7 @@ export function createIllustratedLook({ renderer, scene, camera, options = {} })
   scene.traverse((object) => {
     if (object.isDirectionalLight || object.isHemisphereLight) original.lights.push([object, object.visible]);
   });
-  const toon = createIllustratedToon();
+  const toon = createIllustratedToon({ wallTintStrength });
   const lighting = createIllustratedLighting({ scene, camera, renderer, quality });
   const sky = createIllustratedSky({ scene, camera });
   const atmosphere = createIllustratedAtmosphere({ scene, camera, options });

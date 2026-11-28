@@ -15,7 +15,8 @@ unchanged. Appearance remains subject to human approval.
   return to Original.
 - Sky uses eight seeded analytic cloud clusters in dome space, a vertical
   colour gradient and a sun disc aligned with the directional light. Each cluster
-  unions overlapping ellipses above a flattened base. No image textures are used.
+  unions overlapping ellipses above a flattened base, with a continuous weighted
+  lobe field for interior shading. No image textures are used.
 - The morning sun is low and warm, with blue/green hemisphere fill. Its shadow
   camera follows the camera neighbourhood. Sunny, Dusk and Night each have
   presets; Rain increases haze while existing rainfall continues.
@@ -41,6 +42,11 @@ unchanged. Appearance remains subject to human approval.
   animation-frame interval in milliseconds. Counters sum renderer.info across
   each whole frame, including shadow draws, in both modes; render-pass count is explicit because renderer.info
   does not expose a postprocessing pass counter.
+
+Building albedo warmth is controlled by `options.wallTintStrength` (0–1,
+default .6; zero disables it), passed to `createIllustratedLook` or the third
+`createEnvironment` argument. It is deliberately restricted to building wall
+candidates; original material references and textures remain untouched.
 
 Usage: `environment.html?look=illustrated&quality=balanced` or
 `play.html?look=illustrated&quality=high`. Invalid query values fall back to
@@ -306,6 +312,74 @@ silhouettes needed slightly stronger ink.
    accepted settings. Regression tests exclude sky-side halos and planar edges
    from the extra ink.
 
+### Round 4 review — 26 September 2026
+
+The reviewer reported that revision `84c751f` was merged as an opt-in look and
+accepted the analytic cumulus silhouette direction. Internal cloud seams,
+insufficient wall warmth and close-camera contour jaggies still require
+correction. The supplied Garden, Lakeside, Shops and close play captures are
+preserved unchanged in a new
+[`2026-09-26-round-4-feedback`](look-review/2026-09-26-round-4-feedback/) folder.
+They show the preceding revision, not the corrections below. The external title
+reference remains reference-only and is not stored in the repository.
+
+1. **Cloud polish.** Although silhouette coverage already used the union minimum,
+   nearest-lobe normal selection switched abruptly at overlaps. Those switches
+   caused the apparent internal overlap bands. The .97 interior coverage also
+   allowed sky colour through the body. Alpha now comes only from the union's
+   antialiased outer boundary, with fully opaque interiors. Shading blends a
+   continuous compact lobe field rather than choosing a winning ellipse. Source
+   review also found that blended square-root caps still have sharp derivative
+   changes at individual lobe borders; polynomial cap heights replace them.
+   The bottom 25–35% of each cloud's actual local height transitions through a
+   cool blue-grey underside, with warm tops and a soft sun-facing rim. Angular
+   half-widths and half-heights are reduced 30%; six lower groups are tested
+   within 4–18° elevation, with two smaller high groups. Large lobes alternate
+   with smaller top billows. Seeded layout, 82 total lobes, drift and directional
+   culling remain deterministic. Tests sample overlap-boundary normal continuity,
+   opaque union topology, connectedness, elevation and drift.
+2. **Wall albedo.** Light-only tinting could not supply enough warmth to the
+   desaturated base textures. Read-only GLB inspection corrected the assumption
+   that the street assets expose separate wall materials: all four building
+   families have one UUID-named atlas material for walls, roofs, openings and
+   attached details, identically named across both LODs. The illustrated shader
+   therefore requires building metadata plus a known atlas material name (or
+   an explicitly wall/plaster/stucco-named material). Explicit roof, window,
+   glass, wood, door, plant, foliage and metal names are excluded. Within mixed
+   atlases, a conservative mask selects pale, low-chroma, matte, non-metallic,
+   nearly vertical texels, excluding coloured roofs, dark wood, foliage, glossy
+   glass and upward-facing surfaces. It mixes a cream multiplier
+   (1.18, 1.02, .80) and an 8% saturation increase at configurable strength .6.
+   Existing blue fill remains in place. This is a heuristic, not semantic wall
+   segmentation: pale matte vertical trim can match it and some dark or strongly
+   coloured plaster can be missed. Exact atlas segmentation is unavailable
+   without new masks or asset edits; human inspection must check this boundary.
+   `options.wallTintStrength: 0` disables the albedo adjustment independently.
+   Tests cover candidate rejection, mask exclusions, bounds, disabled shader
+   behaviour and distinct program keys. No texture, geometry or source material
+   is rewritten.
+3. **Contour aliasing.** The quantized contour mask was applied directly at high
+   contrast; beauty-pass multisampling does not antialias a later mask. Added a
+   normalized five-tap coverage filter to the existing haze/ink pass, for both
+   ordinary and sky-silhouette channels. The centre weight is .6 and the four
+   axial neighbours are .1 each, using actual mask dimensions after resize.
+   This softens stair-step coverage while preserving integrated ink and leaving
+   scene colour textures unfiltered. Tests cover diagonal transition coverage,
+   constant-field preservation, total ink weight and resize dimensions. It adds
+   four contour-texture reads per output fragment, no render target, no draw
+   call and no render pass. Frame time has not been measured for this revision.
+
+**Execution corrections and limits.** A temporary Python editing command warned
+about an escaped regular-expression asterisk; the written JavaScript expression
+was inspected and the corresponding shader test passed. Plain `npm run build`
+failed at Vite's config bundling step with `EPERM` under symlinked
+`node_modules/.vite-temp`. The command-line `--configLoader runner` fallback
+passed; `package.json` remains `"build": "vite build"`. Dev startup separately
+failed on a shared `.vite/deps/_metadata.json` cache unlink, and preview startup
+failed with `listen EPERM` on `127.0.0.1:5179`. No fresh browser capture or GPU
+cost measurement was possible in this environment. Earlier screenshot folders
+and all accepted asset files remain unchanged.
+
 ## 4. Verification
 
 ### Initial package verification (before Round 1)
@@ -413,7 +487,7 @@ acne, pavement brightness, the 55–70% shade/lit luminance target, cloud form,
 contour coverage and new frame time. The supplied 16.5 ms result is recorded as
 reviewer-provided evidence for the previous capture, not as a new measurement.
 
-### Round 3 verification
+### Round 3 verification (before Round 4)
 
 Commands run from `studies/colombo-road/viewer`:
 
@@ -442,6 +516,35 @@ Fresh GPU review remains pending for cumulus form, wall warmth/cool shade,
 rendered shade/lit luminance ratio, sky silhouette ink and frame time. The tests
 establish layout and restoration contracts, not appearance approval.
 
+### Round 4 verification
+
+Commands run from `studies/colombo-road/viewer`:
+
+- `node --test src/ride/look/sky.test.js`: 4 passed, 0 failed; 165.550 ms in the
+  final focused run after smooth-cap and underside-height corrections.
+- `npm test`: 153 passed, 0 failed, 0 skipped; 782.575 ms total.
+- `npm run build`: failed before source compilation with `EPERM` opening Vite's
+  temporary bundled config under `node_modules/.vite-temp`.
+- `npm run build -- --configLoader runner`: passed; Vite reported 661 ms.
+- `npm run dev -- --configLoader runner --host 127.0.0.1 --port 5179`: failed
+  with `EPERM` unlinking the shared dependency cache metadata.
+- `npm run preview -- --configLoader runner --host 127.0.0.1 --port 5179`:
+  failed with `listen EPERM`; no GPU session was started.
+
+From the worktree root, `git diff --check` passed, and
+`git diff --cached --name-only` returned no staged paths. Changed-path review
+shows only the look modules/tests, this record and four new copies of supplied
+review images. `package.json`, Original rendering, existing images/assets,
+layout, movement, input and animation files are unchanged.
+
+Static cost: six Illustrated passes remain; the ink filter changes one contour
+read to five per output fragment. At 1440 × 900 and DPR 1 this is 5,184,000 added
+texture sample operations per frame; at the 1.55 cap the 2232 × 1395 target adds
+12,454,560. These counts describe shader work, not measured time or memory
+traffic. The prior reviewer-provided ~16.6 ms frame interval is historical;
+new frame-cost delta, cloud appearance, wall selection and close-camera line
+smoothness all await the next GPU capture.
+
 ## 5. Limitations and open questions for human review
 
 - Human review must approve appearance, cloud shapes, contour weight, material
@@ -455,6 +558,22 @@ establish layout and restoration contracts, not appearance approval.
 
 ## Review status — 26 September 2026
 
-Engineering review after four rounds: illustrated mode is opt-in (`?look=illustrated`); Original remains the default. Browser captures at 1440 × 900 held about 16.5 ms per frame with the full pass stack. Accepted so far: sky gradient, haze distances, shadow quality without striping, balanced shade levels, slate asphalt and natural grass. Still open: cumulus lobes show internal seams and lack cool undersides, and building walls read pale grey because the base textures are desaturated. The look has not been approved by human review.
+Revision `84c751f` was delivered and merged as an opt-in look, according to the
+reviewer. Original remains the default. Accepted for that captured revision:
+sky gradient, haze distances, shadow quality without striping, balanced shade
+levels, slate asphalt, natural grass and the analytic cumulus silhouette
+approach. Overall appearance has not been approved.
 
-Browser captures are preserved under `look-review/`: round 1 (grey haze, streaked clouds, dithered shading) and round 4 (current). Each folder uses the Garden, Lakeside and Shops camera presets.
+Round 4 feedback rejected internal cloud seams, weak wall warmth and jagged
+close-camera contour lines. The corrections above pass automated checks but
+remain uncommitted and await fresh human GPU review. In particular, confirm
+that the atlas wall mask excludes openings and attached details, and that the
+ink filter smooths long kerbs without making silhouettes too soft. No new
+frame-time claim is made.
+
+Earlier captures under `look-review/2026-09-25-round-1/` and
+`look-review/2026-09-26-round-4/` are retained as historical evidence. The newly
+preserved supplied input set is
+[`2026-09-26-round-4-feedback`](look-review/2026-09-26-round-4-feedback/), including
+the close play camera that exposed contour aliasing. None of these captures
+shows the current unreviewed corrections.
